@@ -111,8 +111,33 @@ class ScalarKindsTest {
     void url_parseValue() {
         Coercing<Object, Object> coercing = scalar("AWSURL", "url");
 
-        assertThat(coercing.parseValue("https://example.com"), is("https://example.com"));
-        assertThrows(CoercingParseValueException.class, () -> coercing.parseValue("not a url"));
+        for (String url : new String[] {"https://example.com", "https://example.com/a", "mailto:a@example.com",
+            "http://my_service:8080/cb", "https://b\u00fccher.de/", "HTTPS://EXAMPLE.COM", "http://[::1]:8080/",
+            "http://user:pw@host:80/p", "http://example.com:/", "http://example.com:65535/",
+            "http://b%C3%BCcher.de/", "https://example.com/a?q=b//c",
+            "ftp://ftp.example.com/f", "ftp://user:pw@ftp.example.com:21/f", "file:///tmp/x", "file:/tmp/x",
+            "file://host/tmp/x"}) {
+            assertThat(url, coercing.parseValue(url), is(url));
+        }
+        for (String url : new String[] {"not a url", "/relative/path", "localhost:8080", "javascript:alert(1)",
+            "http://example.com:bad", "https://example.com/a//b", "http:///a", "http://:80/", "http:example.com",
+            "http://user@/p", "http://[::1/", "http://[::1]x/", "http://a:b:80/", "http://example.com:65536/",
+            "http://example.com:99999999999/", "jar:file:/x.jar!/y", "file:a//b", "file:x", "ftp:a//b", "ftp:/f",
+            "ftp:///f", "file:///a//b"}) {
+            assertThrows(CoercingParseValueException.class, () -> coercing.parseValue(url), url);
+        }
+    }
+
+    @Test
+    void url_parseLiteral_refusesWhatParseValueRefusesAsALiteralError() {
+        Coercing<Object, Object> coercing = scalar("AWSURL", "url");
+
+        assertThat(coercing.parseLiteral(new StringValue("https://example.com/a")), is("https://example.com/a"));
+        assertThat(coercing.parseLiteral(new StringValue("mailto:a@example.com")), is("mailto:a@example.com"));
+        assertThrows(CoercingParseLiteralException.class,
+                () -> coercing.parseLiteral(new StringValue("http://example.com:bad")));
+        assertThrows(CoercingParseLiteralException.class,
+                () -> coercing.parseLiteral(new StringValue("https://example.com/a//b")));
     }
 
     @Test
