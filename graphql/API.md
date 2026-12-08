@@ -33,7 +33,10 @@ Parses an SDL document and generates an executable schema from it.
 kinds: `date-time`, `date`, `time`, `epoch-seconds`, `email`, `url`, `phone`, `ip-address`,
 `json-string`, `boolean`, `long`, `integer`, `short`, `float`, `big-decimal`, `big-integer`,
 `base64`. A scalar name with no entry (or mapped to an unknown kind) falls back to identity
-pass-through coercion, so schema generation still succeeds.
+pass-through coercion, so schema generation still succeeds. `url` accepts a value with the scheme
+`http`, `https`, `mailto`, `ftp` or `file` whose path has no `//`; an `http`, `https` or `ftp`
+value must name a host, with a port from 0 to 65535 if it has one, and a `file` value must have a
+path from its root (`file:///tmp/x` or `file:/tmp/x`).
 
 ## `POST /v1/plan`
 

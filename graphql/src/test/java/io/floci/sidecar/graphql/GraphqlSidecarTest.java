@@ -28,6 +28,7 @@ class GraphqlSidecarTest {
             type Query { pet: Animal }
             """;
     private static final String SCALAR_SDL = "scalar MyDateTime\ntype Query { echo(t: MyDateTime): MyDateTime }";
+    private static final String URL_SCALAR_SDL = "scalar MyUrl\ntype Query { echo(url: MyUrl): MyUrl }";
 
     @Test
     void healthDescribesTheGraphqlSidecar() {
@@ -113,6 +114,28 @@ class GraphqlSidecarTest {
     }
 
     @Test
+    void executeTakesAUrlOfEverySchemeAndHostAsALiteralAndAVariableAndRefusesTheRest() throws Exception {
+        String[] accepted = {"https://example.com/a", "mailto:a@example.com", "http://my_service:8080/cb",
+            "https://b\u00fccher.de/"};
+        String[] refused = {"http://example.com:bad", "localhost:8080", "javascript:alert(1)",
+            "https://example.com/a//b"};
+
+        for (String url : accepted) {
+            for (Response response : urlLiteralAndVariable(url)) {
+                assertThat(url, response.statusCode(), equalTo(200));
+                assertFalse(json(response).has("errors"), url + ": " + response.asString());
+            }
+        }
+        for (String url : refused) {
+            for (Response response : urlLiteralAndVariable(url)) {
+                assertThat(url, response.statusCode(), equalTo(200));
+                assertThat(url, json(response).path("errors").get(0).path("message").asText(),
+                        containsString("Invalid MyUrl: " + url));
+            }
+        }
+    }
+
+    @Test
     void schemaCacheHitProducesTheSameResultAsACold() throws Exception {
         Response first = post("/v1/execute", Json.object().put("sdl", SDL).put("query", "{ hello }").toString());
         Response second = post("/v1/execute", Json.object().put("sdl", SDL).put("query", "{ hello }").toString());
@@ -128,5 +151,16 @@ class GraphqlSidecarTest {
 
     private static Response post(String path, String body) {
         return given().contentType(ContentType.JSON).body(body).post(path);
+    }
+
+    // Executes an echo of url, once written into the query and once passed as a variable.
+    private static Response[] urlLiteralAndVariable(String url) throws Exception {
+        String scalars = "{\"MyUrl\":\"url\"}";
+        String prefix = "{\"sdl\":" + Json.mapper().writeValueAsString(URL_SCALAR_SDL) + ",\"scalars\":" + scalars;
+        String literal = prefix + ",\"query\":"
+                + Json.mapper().writeValueAsString("{ echo(url: " + Json.mapper().writeValueAsString(url) + ") }") + "}";
+        String variable = prefix + ",\"query\":\"query($url: MyUrl) { echo(url: $url) }\",\"variables\":{\"url\":"
+                + Json.mapper().writeValueAsString(url) + "}}";
+        return new Response[] {post("/v1/execute", literal), post("/v1/execute", variable)};
     }
 }

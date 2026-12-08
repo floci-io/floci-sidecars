@@ -15,12 +15,14 @@ import graphql.schema.GraphQLScalarType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +45,12 @@ public final class ScalarKinds {
     private static final Pattern IPV4_PATTERN = Pattern.compile(
             "^(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)$");
     private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9a-fA-F:]+$");
+
+    /**
+     * The schemes the url kind accepts: http, https and mailto, and ftp and file, which it also
+     * accepted while it resolved a value through the JVM's protocol handlers.
+     */
+    private static final Set<String> URL_SCHEMES = Set.of("http", "https", "mailto", "ftp", "file");
 
     private static final Map<String, Function<String, GraphQLScalarType>> FACTORIES = Map.ofEntries(
             Map.entry("json-string", ScalarKinds::jsonString),
@@ -299,9 +307,7 @@ public final class ScalarKinds {
                     @Override
                     public String parseValue(Object input) {
                         String str = input.toString();
-                        try {
-                            URI.create(str).toURL();
-                        } catch (Exception e) {
+                        if (!isUrl(str)) {
                             throw new CoercingParseValueException("Invalid " + name + ": " + str);
                         }
                         return str;
@@ -316,6 +322,81 @@ public final class ScalarKinds {
                     }
                 })
                 .build();
+    }
+
+    /**
+     * Whether {@code value} is a URL as RFC 1738 writes one: it names one of {@link #URL_SCHEMES},
+     * its path has no empty segment ({@code //}), an http, https or ftp URL names a host, with a
+     * port from 0 to 65535 if it has one, and a file URL has a path from its root, as in
+     * {@code file:///tmp/x} or {@code file:/tmp/x}. RFC 1738 writes ftp and file URLs only that way, so
+     * an opaque {@code ftp:} or {@code file:} value, whose rest is not a path, is not one. The check reads the value itself rather than resolving it with
+     * {@code URI.toURL()}, which needs a protocol handler for the scheme, and a native executable
+     * carries only the handlers it was built with.
+     */
+    static boolean isUrl(String value) {
+        URI uri;
+        try {
+            uri = new URI(value);
+        } catch (URISyntaxException e) {
+            return false;
+        }
+        String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (scheme == null || !URL_SCHEMES.contains(scheme)) {
+            return false;
+        }
+        String path = uri.getRawPath();
+        if (path != null && path.contains("//")) {
+            return false;
+        }
+        return switch (scheme) {
+            case "http", "https", "ftp" -> hasHostAndNumericPort(uri.getRawAuthority());
+            case "file" -> !uri.isOpaque();
+            default -> true;
+        };
+    }
+
+    /**
+     * Whether a URL's authority names a host, and a port from 0 to 65535 if it has one. {@link URI} keeps
+     * a host it does not consider a host name, such as {@code my_service} or {@code bücher.de}, only
+     * as a registry-based authority with no host, so the authority is read here instead.
+     */
+    private static boolean hasHostAndNumericPort(String authority) {
+        if (authority == null) {
+            return false;
+        }
+        String hostAndPort = authority.substring(authority.lastIndexOf('@') + 1);
+        String host;
+        String port;
+        if (hostAndPort.startsWith("[")) {
+            int end = hostAndPort.indexOf(']');
+            if (end < 0) {
+                return false;
+            }
+            host = hostAndPort.substring(0, end + 1);
+            String rest = hostAndPort.substring(end + 1);
+            if (!rest.isEmpty() && !rest.startsWith(":")) {
+                return false;
+            }
+            port = rest.isEmpty() ? "" : rest.substring(1);
+        } else {
+            int colon = hostAndPort.lastIndexOf(':');
+            host = colon < 0 ? hostAndPort : hostAndPort.substring(0, colon);
+            port = colon < 0 ? "" : hostAndPort.substring(colon + 1);
+            if (host.indexOf(':') >= 0) {
+                return false;
+            }
+        }
+        return !host.isEmpty() && !host.equals("[]") && isPort(port);
+    }
+
+    // An authority may end in a colon with no port (RFC 3986, "port = *DIGIT"); a port it names is a
+    // TCP port, so at most 65535.
+    private static boolean isPort(String port) {
+        if (port.isEmpty()) {
+            return true;
+        }
+        return port.length() <= 5 && port.chars().allMatch(c -> c >= '0' && c <= '9')
+                && Integer.parseInt(port) <= 65535;
     }
 
     private static GraphQLScalarType phone(String name) {
