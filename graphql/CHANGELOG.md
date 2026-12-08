@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/floci-io/floci-sidecars/compare/graphql-v0.2.0...graphql-v0.2.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **graphql:** accept https and mailto URLs without protocol handlers ([#9](https://github.com/floci-io/floci-sidecars/issues/9)) ([599abcb](https://github.com/floci-io/floci-sidecars/commit/599abcbb4711395642fb87d7fb6daa30cd89c9f4))
+
 ## [0.2.0](https://github.com/floci-io/floci-sidecars/compare/graphql-v0.1.0...graphql-v0.2.0) (2026-09-17)
 
 
