@@ -26,6 +26,7 @@
     <module>sidecar-core</module>
     <module>cedar</module>
     <module>graphql</module>
+    <module>rcf</module>
   </modules>
 
   <properties>

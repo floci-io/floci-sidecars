@@ -8,4 +8,6 @@
 !cedar/src/main/**
 !graphql/pom.xml
 !graphql/src/main/**
+!rcf/pom.xml
+!rcf/src/main/**
 !native/**

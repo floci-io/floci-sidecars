@@ -21,6 +21,12 @@
       "component": "graphql",
       "package-name": "floci-sidecar-graphql",
       "extra-files": []
+    },
+    "rcf": {
+      "release-type": "simple",
+      "component": "rcf",
+      "package-name": "floci-sidecar-rcf",
+      "extra-files": []
     }
   }
 }

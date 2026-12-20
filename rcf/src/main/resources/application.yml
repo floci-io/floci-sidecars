@@ -1,0 +1,17 @@
+sidecar:
+  name: rcf
+
+quarkus:
+  http:
+    # The contract's PORT variable; 8182 is this sidecar's documented default.
+    port: ${PORT:8182}
+    host: 0.0.0.0
+    limits:
+      max-body-size: 32M
+  banner:
+    enabled: false
+
+"%test":
+  quarkus:
+    http:
+      test-port: 0
