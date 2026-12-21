@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.floci.sidecar</groupId>
+    <artifactId>floci-sidecars</artifactId>
+    <version>0.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>floci-sidecar-rcf</artifactId>
+  <name>Random Cut Forest Sidecar</name>
+  <description>Random Cut Forest anomaly grades and expected ranges for time series over HTTP</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.floci.sidecar</groupId>
+      <artifactId>sidecar-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-config-yaml</artifactId>
+    </dependency>
+    <dependency>
+      <!-- AWS's Random Cut Forest: the thresholded forest that grades anomalies and the caster that forecasts. -->
+      <groupId>software.amazon.randomcutforest</groupId>
+      <artifactId>randomcutforest-parkservices</artifactId>
+      <version>4.4.0</version>
+      <exclusions>
+        <!-- The library's data generators for its own tests and examples, which it ships in compile scope. -->
+        <exclusion>
+          <groupId>software.amazon.randomcutforest</groupId>
+          <artifactId>randomcutforest-testutils</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.hamcrest</groupId>
+      <artifactId>hamcrest</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <!-- A stable name so the Dockerfiles and failsafe never carry a version: target/sidecar-runner. -->
+    <finalName>sidecar</finalName>
+    <plugins>
+      <plugin>
+        <groupId>io.quarkus.platform</groupId>
+        <artifactId>quarkus-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

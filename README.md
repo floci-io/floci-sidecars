@@ -18,6 +18,7 @@ are [Quarkus](https://quarkus.io) applications compiled to native executables wi
 |---|---|---|---|
 | [cedar](cedar/) | `floci/floci-sidecar-cedar` | 8180 | Cedar 4 policy parsing, schema validation and authorization (Amazon Verified Permissions) |
 | [graphql](graphql/) | `floci/floci-sidecar-graphql` | 8181 | graphql-java schema validation, query planning and execution (AWS AppSync) |
+| [rcf](rcf/) | `floci/floci-sidecar-rcf` | 8182 | Random Cut Forest anomaly grades and expected ranges for time series (Amazon Managed Service for Prometheus) |
 
 Images are published to Docker Hub, tagged with the
 sidecar's own semantic version and `latest`, for `linux/amd64` and `linux/arm64`.
