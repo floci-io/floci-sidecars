@@ -98,6 +98,18 @@ class ScalarKindsTest {
     }
 
     @Test
+    void jsonString_textAfterTheFirstJsonValueIsRefused() {
+        Coercing<Object, Object> coercing = scalar("AWSJSON", "json-string");
+
+        assertThrows(CoercingParseValueException.class, () -> coercing.parseValue("{\"a\":1} {\"b\":2}"));
+        assertThrows(CoercingParseValueException.class, () -> coercing.parseValue("1 2"));
+        assertThrows(CoercingParseValueException.class, () -> coercing.parseValue("[] trailing"));
+        assertThrows(CoercingParseLiteralException.class,
+                () -> coercing.parseLiteral(new StringValue("{\"a\":1} {\"b\":2}")));
+        assertThat(coercing.parseValue(" {\"a\":1} \n"), is(Map.of("a", 1)));
+    }
+
+    @Test
     void email_parseValue() {
         Coercing<Object, Object> coercing = scalar("AWSEmail", "email");
 
