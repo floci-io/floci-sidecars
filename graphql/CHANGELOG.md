@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/floci-io/floci-sidecars/compare/graphql-v0.2.1...graphql-v0.2.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **graphql:** parse a json-string input into the structure its text holds ([#6](https://github.com/floci-io/floci-sidecars/issues/6)) ([6f199cc](https://github.com/floci-io/floci-sidecars/commit/6f199cc9644a8bd8aa797ccec1875185ba046769))
+
 ## [0.2.1](https://github.com/floci-io/floci-sidecars/compare/graphql-v0.2.0...graphql-v0.2.1) (2026-12-08)
 
 
