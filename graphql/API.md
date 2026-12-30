@@ -126,7 +126,8 @@ Response is the GraphQL result envelope: `{"data": ..., "errors": [{"message", "
     graphql-java's own `SelectedField.getQualifiedName()`.
   - An argument of a scalar mapped onto `json-string` arrives in `arguments` parsed, as the
     object, array or scalar its JSON text holds, not as that text, a variable's value and an
-    inline literal alike. Text that is not one JSON value, including text that goes on after
+    inline literal alike. A decimal in it keeps every digit it was written with, `1.10` as `1.10`.
+    Text that is not one JSON value, including text that goes on after
     the first value, is refused with an `errors` entry and no callback is called.
   - The expected response pairs each `id` with either a value or an error:
 

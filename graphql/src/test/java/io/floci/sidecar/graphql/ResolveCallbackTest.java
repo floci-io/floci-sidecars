@@ -34,6 +34,7 @@ class ResolveCallbackTest {
 
     private HttpServer standIn;
     private final List<JsonNode> receivedRequests = new CopyOnWriteArrayList<>();
+    private final List<String> receivedBodies = new CopyOnWriteArrayList<>();
 
     @AfterEach
     void stopStandIn() {
@@ -199,6 +200,27 @@ class ResolveCallbackTest {
     }
 
     @Test
+    void jsonStringArgumentsReachTheCallbackWithTheirDecimalsAsWritten() throws Exception {
+        startStandIn(request -> okResults(request,
+                invocation -> data(Json.mapper().getNodeFactory().textNode(invocation.get("fieldName").asText()))));
+
+        ObjectNode body = Json.object();
+        body.put("sdl", "scalar Doc type Query { literal(doc: Doc): String variable(doc: Doc): String }");
+        body.putObject("scalars").put("Doc", "json-string");
+        body.put("query", "query($doc: Doc) { literal(doc: \"{\\\"rate\\\": 2.50}\") variable(doc: $doc) }");
+        body.putObject("variables").put("doc", "{\"price\": 1.10, \"share\": 0.12345678901234567890}");
+        body.set("resolve", Json.mapper().readTree(resolveBlock("Query.literal", "Query.variable")));
+        Response response = given().contentType(ContentType.JSON).body(body.toString()).post("/v1/execute");
+
+        assertThat(response.statusCode(), equalTo(200));
+        assertTrue(json(response).path("errors").isMissingNode());
+        assertThat(receivedBodies.size(), equalTo(1));
+        assertThat(receivedBodies.get(0), containsString("\"arguments\":{\"doc\":{\"rate\":2.50}}"));
+        assertThat(receivedBodies.get(0),
+                containsString("\"arguments\":{\"doc\":{\"price\":1.10,\"share\":0.12345678901234567890}}"));
+    }
+
+    @Test
     void jsonStringArgumentWithTextAfterItsFirstValueNeverReachesTheCallback() throws Exception {
         startStandIn(request -> okResults(request,
                 invocation -> data(Json.mapper().getNodeFactory().textNode("should not be seen"))));
@@ -273,6 +295,7 @@ class ResolveCallbackTest {
             byte[] requestBytes = exchange.getRequestBody().readAllBytes();
             JsonNode request = Json.mapper().readTree(requestBytes);
             receivedRequests.add(request);
+            receivedBodies.add(new String(requestBytes, StandardCharsets.UTF_8));
             StandInResponse response = handler.handle(request);
             byte[] responseBytes = response.body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
