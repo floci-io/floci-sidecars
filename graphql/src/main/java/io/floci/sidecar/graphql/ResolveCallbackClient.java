@@ -1,6 +1,9 @@
 package io.floci.sidecar.graphql;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.floci.sidecar.core.Json;
@@ -24,6 +27,11 @@ import java.util.concurrent.CompletableFuture;
  * from the rest.
  */
 final class ResolveCallbackClient {
+
+    /** Writes a decimal as it was given, 1.10 as 1.10: a tree drops its trailing zeros by default. */
+    private static final ObjectMapper INVOCATION_MAPPER = JsonMapper.builder()
+            .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+            .build();
 
     // Built lazily, on first actual use at runtime, rather than as a static field: an HttpClient
     // eagerly assigned to a static field gets snapshotted into the native image heap at build
@@ -73,11 +81,11 @@ final class ResolveCallbackClient {
             node.put("id", String.valueOf(i));
             node.put("typeName", key.typeName());
             node.put("fieldName", key.fieldName());
-            node.set("arguments", Json.mapper().valueToTree(key.arguments()));
-            node.set("source", Json.mapper().valueToTree(key.source()));
+            node.set("arguments", INVOCATION_MAPPER.valueToTree(key.arguments()));
+            node.set("source", INVOCATION_MAPPER.valueToTree(key.source()));
             ArrayNode path = node.putArray("path");
             key.path().forEach(segment -> path.add(Json.mapper().valueToTree(segment)));
-            node.set("variables", Json.mapper().valueToTree(key.variables()));
+            node.set("variables", INVOCATION_MAPPER.valueToTree(key.variables()));
             ArrayNode selectionSetList = node.putArray("selectionSetList");
             key.selectionSetList().forEach(selectionSetList::add);
         }

@@ -9,6 +9,7 @@ import graphql.schema.CoercingSerializeException;
 import graphql.schema.GraphQLScalarType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +96,18 @@ class ScalarKindsTest {
         assertThat(coercing.parseLiteral(new StringValue("{\"key\": [true]}")), is(Map.of("key", List.of(true))));
         assertThat(coercing.serialize(Map.of("key", "value")), is("{\"key\":\"value\"}"));
         assertThat(coercing.serialize("{\"as\":\"answered\"}"), is("{\"as\":\"answered\"}"));
+    }
+
+    @Test
+    void jsonString_decimalsAreKeptAsWritten() {
+        Coercing<Object, Object> coercing = scalar("AWSJSON", "json-string");
+
+        assertThat(coercing.parseValue("1.10"), is(new BigDecimal("1.10")));
+        assertThat(coercing.parseValue("{\"price\": 0.12345678901234567890}"),
+                is(Map.of("price", new BigDecimal("0.12345678901234567890"))));
+        assertThat(coercing.parseLiteral(new StringValue("[1.10]")), is(List.of(new BigDecimal("1.10"))));
+        assertThat(coercing.serialize(coercing.parseValue("{\"price\":1.10}")), is("{\"price\":1.10}"));
+        assertThat(coercing.parseValue("3"), is(3));
     }
 
     @Test
