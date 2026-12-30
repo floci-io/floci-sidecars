@@ -168,6 +168,54 @@ class ResolveCallbackTest {
         assertThat(body.path("errors").get(0).path("message").asText(), containsString("HTTP 500"));
     }
 
+    @Test
+    void jsonStringArgumentsReachTheCallbackParsed() throws Exception {
+        startStandIn(request -> okResults(request,
+                invocation -> data(Json.mapper().getNodeFactory().textNode(invocation.get("fieldName").asText()))));
+
+        ObjectNode body = Json.object();
+        body.put("sdl", "scalar Doc type Query { literal(doc: Doc): String variable(doc: Doc): String }");
+        body.putObject("scalars").put("Doc", "json-string");
+        body.put("query", "query($doc: Doc) { literal(doc: \"{\\\"key\\\": [1, true]}\") variable(doc: $doc) }");
+        body.putObject("variables").put("doc", "{\"name\": \"value\", \"nested\": {\"count\": 2}}");
+        body.set("resolve", Json.mapper().readTree(resolveBlock("Query.literal", "Query.variable")));
+        Response response = given().contentType(ContentType.JSON).body(body.toString()).post("/v1/execute");
+
+        assertThat(response.statusCode(), equalTo(200));
+        assertTrue(json(response).path("errors").isMissingNode());
+        assertThat(receivedRequests.size(), equalTo(1));
+        JsonNode literal = null;
+        JsonNode variable = null;
+        for (JsonNode invocation : receivedRequests.get(0).get("invocations")) {
+            if ("literal".equals(invocation.get("fieldName").asText())) {
+                literal = invocation.get("arguments").get("doc");
+            } else {
+                variable = invocation.get("arguments").get("doc");
+            }
+        }
+        assertThat(literal, equalTo(Json.mapper().readTree("{\"key\": [1, true]}")));
+        assertThat(variable,
+                equalTo(Json.mapper().readTree("{\"name\": \"value\", \"nested\": {\"count\": 2}}")));
+    }
+
+    @Test
+    void jsonStringArgumentWithTextAfterItsFirstValueNeverReachesTheCallback() throws Exception {
+        startStandIn(request -> okResults(request,
+                invocation -> data(Json.mapper().getNodeFactory().textNode("should not be seen"))));
+
+        ObjectNode body = Json.object();
+        body.put("sdl", "scalar Doc type Query { echo(doc: Doc): String }");
+        body.putObject("scalars").put("Doc", "json-string");
+        body.put("query", "query($doc: Doc) { echo(doc: $doc) }");
+        body.putObject("variables").put("doc", "{\"a\":1} {\"b\":2}");
+        body.set("resolve", Json.mapper().readTree(resolveBlock("Query.echo")));
+        Response response = given().contentType(ContentType.JSON).body(body.toString()).post("/v1/execute");
+
+        assertThat(response.statusCode(), equalTo(200));
+        assertThat(receivedRequests.size(), equalTo(0));
+        assertThat(json(response).path("errors").get(0).path("message").asText(), containsString("Invalid Doc"));
+    }
+
     private String resolveBlock(String... coordinates) {
         return resolveBlockWithMaxBatch(100, coordinates);
     }
